@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "loomledger"
+version = "0.1.0"
+description = "Shared, versioned memory for coding agents over MCP"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = [
+    "mcp>=1.30,<2",
+    "uvicorn>=0.35,<1",
+    "httpx>=0.28,<1",
+    "pyjwt[crypto]>=2.12,<3",
+    "cryptography>=46",
+]
+[project.urls]
+Repository = "https://github.com/cogniloom/loomledger"
+[project.scripts]
+loomledger = "loomledger.cli:main"
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.12"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
