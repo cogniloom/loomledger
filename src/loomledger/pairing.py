@@ -80,7 +80,11 @@ def get(db, kind, key, take=False):
     return json.loads(row[0]) if row else None
 
 
-def pair(directory, name, projects, readonly=False):
+def pair(directory, name, projects, readonly=False, *, role=None):
+    if role not in (None, "editor", "reader", "contributor") or (
+        readonly and role not in (None, "reader")
+    ):
+        raise ValueError("Invalid or conflicting pairing role")
     code = secrets.token_urlsafe(24)
     with database(directory) as db:
         put(
@@ -90,7 +94,8 @@ def pair(directory, name, projects, readonly=False):
             dict(
                 name=identifier(name),
                 projects=list(map(identifier, projects)),
-                readonly=readonly,
+                readonly=readonly or role == "reader",
+                **({"role": role} if role == "contributor" else {}),
             ),
             300,
         )

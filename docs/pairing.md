@@ -72,3 +72,5 @@ client information. Protect the volume like a secret. The note backup excludes
 it. After losing this file, re-register clients and pair again. Registration
 is capped at 2,000 clients, retained for one year. The local pairing feature
 is intended for small installations, with an operator managing every grant.
+
+For proposals and feedback, use `--role contributor` when issuing a code. The default without flags is editor. To make the dashboard and demo available on that host also route the exact paths `/` and `/demo` and the prefixes `/static/` and `/ui/`. The demo and static assets are public. Dashboard data requires an access key.

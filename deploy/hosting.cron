@@ -1,0 +1,5 @@
+# Example user crontab for a private Docker operator account.
+PATH=/opt/loomledger/.venv/bin:/usr/local/bin:/usr/bin:/bin
+15 2 * * * cd /opt/loomledger && python scripts/hosting.py backup
+30 4 * * 0 cd /opt/loomledger && python scripts/hosting.py drill
+45 5 * * * cd /opt/loomledger && python scripts/hosting.py status

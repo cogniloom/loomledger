@@ -23,7 +23,24 @@ def test_pair(tmp_path, monkeypatch, method):
         exercise(c, base, lambda: pair(tmp_path, "test", ["demo"], True), method)
 
 
-def exercise(c, base, make_code, method="client_secret_post"):
+def test_pair_contributor(tmp_path, monkeypatch):
+    base = "https://memory.example"
+    monkeypatch.setenv("LOOMLEDGER_ORIGIN", base)
+    app = application(Store(tmp_path / "memory.db"), tmp_path, ["memory.example"])
+    with TestClient(app, base_url=base, follow_redirects=False) as c:
+        exercise(
+            c,
+            base,
+            lambda: pair(tmp_path, "test", ["demo"], role="contributor"),
+            expected=dict(
+                name="test", projects=["demo"], readonly=False, role="contributor"
+            ),
+        )
+    with pytest.raises(ValueError):
+        pair(tmp_path, "test", ["demo"], True, role="contributor")
+
+
+def exercise(c, base, make_code, method="client_secret_post", expected=None):
     meta = c.get("/.well-known/oauth-authorization-server").json()
     assert meta["issuer"] == base
     assert (
@@ -107,8 +124,8 @@ def exercise(c, base, make_code, method="client_secret_post"):
         ),
     )
     assert response.status_code == 200
-    assert response.json()["result"]["structuredContent"] == dict(
-        name="test", projects=["demo"], readonly=True
+    assert response.json()["result"]["structuredContent"] == (
+        expected or dict(name="test", projects=["demo"], readonly=True)
     )
     refresh = send(
         "/token",

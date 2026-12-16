@@ -29,7 +29,7 @@ read -rsp 'LoomLedger token: ' LOOMLEDGER_TOKEN
 export LOOMLEDGER_TOKEN
 ```
 
-Add this once in `~/.codex/config.toml`, or use the README command.
+Add this once in `~/.codex/config.toml`, or use the setup guide.
 
 ```toml
 [mcp_servers.loomledger]
@@ -110,7 +110,7 @@ using a trusted installation of uv:
 ```sh
 set -eu
 umask 077
-uv tool install git+https://github.com/cogniloom/loomledger.git@v0.2.0
+uv tool install git+https://github.com/cogniloom/loomledger.git@v1.0.0-rc.1
 "$(uv tool dir --bin)/loomledger" recent demo --limit 12 > /tmp/ledger.snapshot.json
 ```
 

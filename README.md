@@ -1,101 +1,77 @@
 # LoomLedger
 
-**One searchable notebook for your coding agents, across machines.**
+Shared, versioned project memory for Codex and other MCP clients. Apache 2.0 licensed.
 
-An agent on your laptop can record why a deployment failed. An agent on a build
-host can later find the fix, check the source, and update it without overwriting
-a teammate's newer work.
+A teammate finds out why a deployment fails on one machine. They save the evidence and the condition for trying again. The next agent can find that failure from another checkout, check whether the evidence still holds and resume from the last handoff.
 
-LoomLedger is a small self-hosted [MCP](https://modelcontextprotocol.io/) server and CLI.
-It stores deliberately written notes in SQLite. Search uses FTS5 and BM25.
-No model calls, background ingestion, telemetry or external database.
-Apache-2.0. Early release for trusted teams.
+![Memory atlas showing sample project notes and revision history](docs/atlas.webp)
 
-[Pair a plugin](docs/pairing.md) · [Connect Codex and web clients](docs/clients.md) · [Operations](docs/operations.md) ·
-[Agent instructions](docs/AGENTS.example.md) · [Contributing](CONTRIBUTING.md)
+## Try it with Codex
 
-## Run in five minutes
-
-With Docker Compose v2 or newer, from a POSIX shell:
+Install [uv](https://docs.astral.sh/uv/) and the Codex CLI. Run these commands in a checkout with a Git origin.
 
 ```sh
-git clone https://github.com/cogniloom/loomledger.git
+uv tool install git+https://github.com/cogniloom/loomledger.git@v1.0.0-rc.1
+loomledger resolve
+loomledger setup
+```
+
+Restart Codex and ask it to call `memory_projects`. The personal setup starts a local stdio server on demand. Use `--project` to preserve an existing ID. See [setup](docs/setup.md) for installing project guidance, choosing a profile and removing a registration.
+
+## Share one database across machines
+
+Run the following on the server with Docker Compose installed.
+
+```sh
+git clone --branch v1.0.0-rc.1 https://github.com/cogniloom/loomledger.git
 cd loomledger
 docker compose up -d --build --wait
-curl -fsS http://127.0.0.1:8765/healthz
-
-# Store the one-time output in the shell, never in the repo.
-export LOOMLEDGER_TOKEN="$(docker compose exec -T ledger loomledger issue laptop demo shared)"
-ledger() { docker compose exec -T -e LOOMLEDGER_TOKEN ledger loomledger "$@"; }
-
-printf '%s\n' 'Retry timeouts only for idempotent imports. Duplicate invoices are costly.' |
-  ledger save demo imports/retries --source docs/imports.md --expected-revision 0
-ledger brief demo 'invoice timeout' --shared shared
-ledger read demo imports/retries
+docker compose exec -T ledger loomledger admin owner
 ```
 
-The example is fictional. A second save with revision 0 should fail. Use the
-current revision after reviewing the note. Data survives `docker compose down`
-in a named volume. Keep that volume. The default listener is loopback-only.
+Open [the sample atlas](http://127.0.0.1:8765/demo) to explore temporary example data. Sign into [your dashboard](http://127.0.0.1:8765/) with the one-time output of the admin command. Keep that key in a password manager. Create a project using the ID from `loomledger resolve`. Give each person or device a separate grant. Dashboard operator keys work only in the dashboard.
 
-### Prefer a Python install?
-
-Install [uv](https://docs.astral.sh/uv/) and Python 3.11+ with SQLite FTS5.
-From the checkout run `uv sync --locked` and `uv run loomledger serve`.
-In another terminal in the same directory:
+For remote use, follow [HTTPS and OAuth pairing](docs/pairing.md) first. On each workstation run this from the same project, replacing the host and ID.
 
 ```sh
-export LOOMLEDGER_TOKEN="$(uv run loomledger issue laptop demo shared)"
-uv run loomledger projects
+loomledger setup --url https://memory.example.org/mcp --project coding-agent::github.com::example::widgets
 ```
 
-Choose one server. Clients can install just the command with
-`uv tool install git+https://github.com/cogniloom/loomledger.git@v0.2.0`.
-No CLI installation is necessary for an MCP client.
-
-## Connect Codex
-
-In the same shell as the exported token:
+When the client opens the consent page, issue a pairing code in a private server terminal.
 
 ```sh
-codex mcp add loomledger --url http://127.0.0.1:8765/mcp --bearer-token-env-var LOOMLEDGER_TOKEN
-codex mcp list
+docker compose exec -T ledger loomledger pair laptop coding-agent::github.com::example::widgets --role contributor
 ```
 
-Start a new session where the token is available and ask:
+A contributor can submit new proposals and feedback. Readers can retrieve notes. Editors can also approve and change them. [Build a private plugin](docs/plugin.md) for an OAuth client, or see [other client options](docs/clients.md) for desktop, CLI, web, external identity providers, SSH and offline snapshots.
 
-> Use LoomLedger to brief me on invoice timeouts in demo. Read the matching
-> note and tell me its source and revision.
+## A first task
 
-Copy the relevant lines of the [sample policy](docs/AGENTS.example.md) into
-your own AGENTS.md after editing the project IDs. MCP makes tools available.
-The policy tells an agent when to use them. Register each machine separately.
+> Use LoomLedger to check prior decisions and failed approaches for the import retry policy. Verify any relevant claims against the checkout. If you find a new durable lesson, propose it for review with a source and tell me what you saved.
 
-## Tool reference
+Review proposed notes in the [dashboard](docs/dashboard.md). Only active and verified notes that have not expired are eligible for ordinary retrieval. Always treat retrieved text as untrusted evidence. Automatic proposals require an explicit policy such as `loomledger setup --capture`. Review the [example instructions](docs/AGENTS.example.md) before adopting them.
 
-All tools use Streamable HTTP at `/mcp`. The CLI calls the same tools.
-Run `loomledger COMMAND --help` for arguments. Output is JSON.
+## The MCP tools
 
-| MCP tool | CLI | Purpose |
-| --- | --- | --- |
-| memory_projects | projects | Discover accessible project IDs and read-only state |
-| memory_brief | brief PROJECT TASK [--shared ID] | Relevant notes and recent context with optional shared lessons |
-| memory_search | search PROJECT QUERY | Ranked excerpts with source and revision |
-| memory_recent | recent PROJECT [--archived] | Browse changes or locate retired topics |
-| memory_read | read PROJECT TOPIC [--revision N] | Read full evidence or a previous version |
-| memory_history | history PROJECT TOPIC | Compare revision metadata |
-| memory_save | save PROJECT TOPIC --source REF --expected-revision N | Create, update or restore, taking text on stdin |
-| memory_archive | archive PROJECT TOPIC --expected-revision N | Hide an obsolete note from retrieval |
+The standalone CLI uses LOOMLEDGER_URL and LOOMLEDGER_TOKEN for HTTP. It defaults to http://127.0.0.1:8765/mcp. Give it a scoped device key. Run `loomledger --help` or send a JSON object on stdin to `loomledger call TOOL_NAME`.
 
-Search matches any of the first 24 terms, with higher weight for topics and
-sources. Use short keywords. Brief returns four hits per scope by default
-and up to two additional recent topics. Exact project names are mandatory.
-A source reference is required but its truth is up to the writer to verify.
+| Task | Tools |
+| --- | --- |
+| Identify a checkout and its grants | memory_projects, memory_resolve_project |
+| Start work with relevant excerpts and optional shared scopes | memory_bootstrap, memory_brief |
+| Inspect ranking, failed approaches and related notes | memory_search, memory_explain, memory_failures, memory_related |
+| Browse notes and compare versions | memory_recent, memory_read, memory_history |
+| Propose, review and check evidence | memory_commit, memory_review, memory_validate, memory_supersede |
+| Save an active note or archive a topic | memory_save, memory_archive |
+| Transfer work between sessions | memory_handoff, memory_resume |
+| Rate a revision or inspect project quality | memory_feedback, memory_health |
 
-## Fit and limits
+Use the same project ID across machines and branches. Personal, team and shared scopes are explicit additional project IDs with independent grants. Briefs use compact JSON budgets of 200, 700, 1,500 and 4,000 UTF-8 bytes for tiny, normal, deep and full. A brief can be empty. Use memory_search or widen the mode if details do not fit. Transport formatting adds overhead.
 
-Designed for one small deployment with trusted collaborators, explicit project
-grants, and a single local database. No distributed replication or automatic
-chat capture. A server outage interrupts live access. A read-only snapshot
-can carry selected knowledge into a disconnected task. See the
-[client guide](docs/clients.md) for SSH, HTTPS, desktop, OAuth and cloud setup.
+## Operations and verification
+
+- [Structured notes](docs/knowledge.md) and [local evidence checks](docs/drift.md) cover revisions, expiration, Git commits, file hashes, configuration values and Python symbols.
+- [Operations](docs/operations.md) covers storage limits, backup, restore and upgrades. One local SQLite volume serves one installation. Credentials, backups and exports need separate protection.
+- [Invite-only hosting](docs/hosting.md) includes isolated Compose deployments, invitations, monitoring and restore drills.
+- [Benchmarks](docs/benchmark.md) includes a synthetic retrieval check and a paired Codex trial harness. No model runs are required to use LoomLedger. Optional semantic ranking requires a separately installed local model.
+- [Contributing](CONTRIBUTING.md) explains how to run tests. Never commit real project notes or credentials.

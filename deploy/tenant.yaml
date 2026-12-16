@@ -1,0 +1,7 @@
+# Compose 2.24.4+ overlay for an isolated hosted installation.
+services:
+  ledger:
+    ports: !override ["127.0.0.1:${TENANT_PORT:?required}:8765"]
+    cpus: 1.0
+    mem_limit: 768m
+    pids_limit: 128

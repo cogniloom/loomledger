@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>LoomLedger</title>
+  <rect width="128" height="128" rx="26" fill="#100d0b"/>
+  <g transform="rotate(45 64 64)" fill="none" stroke="#ff640f" stroke-width="8">
+    <rect x="28" y="12" width="24" height="104" rx="12"/>
+    <rect x="76" y="12" width="24" height="104" rx="12"/>
+    <rect x="12" y="28" width="104" height="24" rx="12"/>
+    <rect x="12" y="76" width="104" height="24" rx="12"/>
+    <path stroke="#100d0b" stroke-width="13" d="M28 20v16m0 32v16M52 44v16m0 32v16M76 20v16m0 32v16M100 44v16m0 32v16"/>
+    <path d="M28 20v16m0 32v16M52 44v16m0 32v16M76 20v16m0 32v16M100 44v16m0 32v16"/>
+  </g>
+</svg>

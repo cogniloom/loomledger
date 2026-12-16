@@ -49,7 +49,7 @@ The example requires space in container tmpfs. For larger stores use a
 dedicated backup mount. Move verified copies off-host, encrypt and expire
 old copies. Keys and IdP settings are separate. Prefer fresh grants on restore.
 
-To test a restore, place a backup as memory.db inside a **new empty**
+To test a restore, use `loomledger --data RESTORE_DIR restore BACKUP_FILE` with a new
 directory. Run `loomledger --data RESTORE_DIR serve --port 8766`, issue a
 new read-only key in that directory and verify a known note with the CLI.
 For production recovery, stop the old server, retain its volume untouched

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "loomledger",
+  "version": "1.0.0",
+  "description": "Retrieve project decisions, learn from failures and resume engineering handoffs.",
+  "author": {"name": "Cogniloom"},
+  "license": "Apache-2.0",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "LoomLedger",
+        "shortDescription": "Project memory for agents",
+        "longDescription": "Check earlier engineering decisions against current code, propose lessons for review and resume work from a branch-specific handoff.",
+        "developerName": "Cogniloom",
+        "category": "Developer Tools",
+        "capabilities": [],
+        "defaultPrompt": "Find the project decisions relevant to my current task and verify them against the checkout.",
+        "logo": "./assets/knot.svg",
+        "composerIcon": "./assets/knot.svg",
+        "brandColor": "#ff640f"
+      }
+    }
+  }
+}

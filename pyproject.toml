@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "loomledger"
-version = "0.2.0"
+version = "1.0.0rc1"
 description = "Shared, versioned memory for coding agents over MCP"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,6 +16,9 @@ dependencies = [
     "httpx>=0.28,<1",
     "pyjwt[crypto]>=2.12,<3",
     "cryptography>=46",
+    "pyyaml>=6,<7",
+    "starlette>=0.49,<2",
+    "pydantic>=2.11,<3",
 ]
 [project.urls]
 Repository = "https://github.com/cogniloom/loomledger"
@@ -26,3 +29,6 @@ dev = ["pytest>=8", "ruff>=0.12"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
+
+[project.optional-dependencies]
+semantic = ["sentence-transformers>=3.2,<6"]
