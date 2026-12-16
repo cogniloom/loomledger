@@ -11,7 +11,7 @@ It stores deliberately written notes in SQLite. Search uses FTS5 and BM25.
 No model calls, background ingestion, telemetry or external database.
 Apache-2.0. Early release for trusted teams.
 
-[Connect Codex and web clients](docs/clients.md) · [Operations](docs/operations.md) ·
+[Pair a plugin](docs/pairing.md) · [Connect Codex and web clients](docs/clients.md) · [Operations](docs/operations.md) ·
 [Agent instructions](docs/AGENTS.example.md) · [Contributing](CONTRIBUTING.md)
 
 ## Run in five minutes
@@ -50,7 +50,7 @@ uv run loomledger projects
 ```
 
 Choose one server. Clients can install just the command with
-`uv tool install git+https://github.com/cogniloom/loomledger.git@v0.1.0`.
+`uv tool install git+https://github.com/cogniloom/loomledger.git@v0.2.0`.
 No CLI installation is necessary for an MCP client.
 
 ## Connect Codex

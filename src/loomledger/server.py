@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import secrets
 from contextvars import ContextVar
 from pathlib import Path
@@ -14,6 +15,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from .oauth import Resource
+from .pairing import Pairing
 from .store import identifier
 
 current = ContextVar("current")
@@ -51,6 +53,11 @@ def authorize(project, write=False):
 def application(store, directory, hosts=()):
     config = Path(directory) / "oauth.json"
     oauth = Resource(config) if config.exists() else None
+    origin = os.getenv("LOOMLEDGER_ORIGIN")
+    if origin:
+        if oauth:
+            raise ValueError("Choose either local pairing or external OAuth")
+        oauth = Pairing(directory, origin)
 
     def schemes(write=False):
         if oauth:
@@ -161,6 +168,8 @@ def application(store, directory, hosts=()):
             "/.well-known/oauth-protected-resource/mcp",
         ):
             return await JSONResponse(oauth.metadata)(scope, receive, send)
+        if origin and request.url.path not in ("/mcp", "/mcp/"):
+            return await oauth.routes(scope, receive, send)
         scheme, _, token = request.headers.get("authorization", "").partition(" ")
         user = None
         if scheme.lower() == "bearer" and token:

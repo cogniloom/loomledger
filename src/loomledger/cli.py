@@ -11,6 +11,7 @@ import uvicorn
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from .pairing import pair, sessions
 from .server import application, issue
 from .store import Store
 
@@ -55,10 +56,12 @@ def run():
     )
     for option, default in [("quota", 10000), ("keep", 10), ("mib", 1024)]:
         serve.add_argument("--" + option, type=int, default=default)
-    key = commands.add_parser("issue")
-    key.add_argument("name")
-    key.add_argument("projects", nargs="+")
-    key.add_argument("--readonly", action="store_true")
+    for action in ("issue", "pair"):
+        key = commands.add_parser(action)
+        key.add_argument("name")
+        key.add_argument("projects", nargs="+")
+        key.add_argument("--readonly", action="store_true")
+    commands.add_parser("sessions").add_argument("--revoke")
     commands.add_parser("keys")
     commands.add_parser("revoke").add_argument("digest")
     commands.add_parser("backup").add_argument("destination", type=Path)
@@ -89,6 +92,10 @@ def run():
     path = data / "memory.db"
     if cmd == "issue":
         print(issue(data, **options))
+    elif cmd == "pair":
+        print(pair(data, **options))
+    elif cmd == "sessions":
+        print(json.dumps(sessions(data, **options), indent=2))
     elif cmd == "keys":
         for key in sorted((data / "keys").glob("?" * 64)):
             print(key.name, key.read_text())

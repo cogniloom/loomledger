@@ -46,6 +46,8 @@ For the standalone CLI, set LOOMLEDGER_URL to the full /mcp URL if remote.
 
 ## Web tools and organizational OAuth
 
+For a self-hosted plugin without an external identity provider, use [server-approved pairing](pairing.md). The following instructions cover external OAuth only.
+
 Web clients cannot reach a laptop's loopback address. For a live web plugin,
 use an HTTPS reverse proxy and an external OAuth authorization server.
 LoomLedger is the resource server only. Check your workspace's tool policies
@@ -108,7 +110,7 @@ using a trusted installation of uv:
 ```sh
 set -eu
 umask 077
-uv tool install git+https://github.com/cogniloom/loomledger.git@v0.1.0
+uv tool install git+https://github.com/cogniloom/loomledger.git@v0.2.0
 "$(uv tool dir --bin)/loomledger" recent demo --limit 12 > /tmp/ledger.snapshot.json
 ```
 
