@@ -453,6 +453,25 @@ function explorer(main, title, notes) {
     if (!rows.length) {
       if (map) stars(map, [], []);
       delete detail.dataset.topic;
+      if (!notes.length && page === 0 && !archive && !term) {
+        detail.replaceChildren(
+          heading("What should the next session know?"),
+          para(
+            "Start with a decision that changed how you work. Include the reason and a file or commit that supports it.",
+          ),
+          small(
+            "Proposals stay in the review queue. Active and verified notes can appear in a task brief.",
+          ),
+          user.role === "reader"
+            ? small("Ask an editor to add a first decision.")
+            : button(
+                "Record a decision",
+                () => edit({ kind: "decision" }),
+                "primary",
+              ),
+        );
+        return;
+      }
       detail.replaceChildren(
         heading(pending ? "Searching…" : "No matching notes"),
         small(pending ? "" : query ? "Try another term." : "Nothing here yet."),
@@ -598,6 +617,9 @@ function explorer(main, title, notes) {
       ),
       para(note.body),
       note.expires ? small("Expires " + date(note.expires)) : "",
+      !isDemo && !note.archived
+        ? button("Preview Codex recall", () => preview(note), "compact")
+        : null,
     );
     const extra = { ...note.evidence };
     for (const [name, label] of structuredFields[note.kind] || []) {
@@ -623,6 +645,45 @@ function explorer(main, title, notes) {
     content.append(el("hr", ""), heading("Revision history"), timeline);
   }
   searchNotes();
+}
+function preview(note) {
+  const task = input(note.topic.replaceAll("/", " "));
+  task.maxLength = 512;
+  const results = stack();
+  results.setAttribute("aria-live", "polite");
+  dialog(
+    "What will Codex recall?",
+    small(
+      "Run memory_bootstrap with the normal budget in this project. This counts as a brief. No model is called.",
+    ),
+    form(
+      "Run preview",
+      async () => {
+        const brief = await api("memory_bootstrap", {
+          project,
+          task: task.value,
+        });
+        results.replaceChildren(
+          ...brief.matches.map((hit) =>
+            box(
+              "panel stack",
+              row(heading(pretty(hit.topic)), small("v" + hit.revision)),
+              para(hit.excerpt),
+              small(hit.source || hit.topic),
+            ),
+          ),
+        );
+        if (!brief.matches.length)
+          results.append(
+            para(
+              "No matching active notes. Check the review queue or try different keywords.",
+            ),
+          );
+      },
+      field("Task keywords", task),
+    ),
+    results,
+  );
 }
 function feedback(note) {
   const rating = select(["helpful", "unhelpful", "outdated"]),
@@ -783,8 +844,13 @@ function edit(n = {}) {
       field("Note", body),
       field("Source", src),
       group,
-      field("Additional evidence · JSON object", evidence),
-      field("Expiry · optional ISO date and time with zone", expiry),
+      el(
+        "details",
+        "",
+        el("summary", "", "Evidence and expiry"),
+        field("Additional evidence · JSON object", evidence),
+        field("Expiry · optional ISO date and time with zone", expiry),
+      ),
     ),
   );
 }
@@ -869,7 +935,106 @@ function projects(main, title) {
   );
   main.append(grid);
 }
+function copyField(label, value) {
+  const field = input(value);
+  field.readOnly = true;
+  field.setAttribute("aria-label", label);
+  field.onfocus = () => field.select();
+  const copy = button(
+    "Copy",
+    async () => {
+      field.select();
+      try {
+        await navigator.clipboard.writeText(value);
+        copy.textContent = "Copied";
+      } catch {
+        copy.textContent = "Select & copy";
+      }
+    },
+    "compact",
+  );
+  return box("connect-field", field, copy);
+}
+function connect(endpoint, pairing = false) {
+  const link = el("a", "source", "Open ChatGPT Plugins ↗");
+  link.href = "https://chatgpt.com/plugins";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  const steps = [
+    small("Streamable HTTP · MCP server URL"),
+    copyField("MCP server URL", endpoint),
+    link,
+    para(
+      "Use your installed LoomLedger plugin, or choose + → Add custom MCP server. Enter this URL, select OAuth with dynamic client registration and leave the client credentials blank.",
+    ),
+  ];
+  if (!pairing) {
+    dialog(
+      "Connect ChatGPT",
+      ...steps,
+      para(
+        "For a pairing code, sign in with an operator key and open Devices → Pair ChatGPT. With an external identity provider, follow its sign-in prompt.",
+      ),
+      small("For Codex CLI, run this inside your checkout."),
+      copyField("Codex command", "loomledger setup --url " + endpoint),
+    );
+    return;
+  }
+  if (!user.projects.length) {
+    dialog(
+      "Create a project first",
+      para("Create a project to limit what ChatGPT can read."),
+      button("Projects", () => {
+        modal.close();
+        return navigate(4);
+      }),
+    );
+    return;
+  }
+  const name = input("chatgpt"),
+    role = select(["reader", "contributor", "editor"]);
+  const scope = select(user.projects, project);
+  role.setAttribute("aria-label", "Role");
+  scope.multiple = true;
+  scope.required = true;
+  const action = form(
+    "Generate pairing code",
+    async () => {
+      const projects = Array.from(scope.selectedOptions, (o) => o.value);
+      const result = await api("pair_device", {
+        name: name.value,
+        role: role.value,
+        projects,
+      });
+      dialog(
+        "One-time pairing code",
+        small(role.value + " · " + projects.join(", ")),
+        copyField("One-time pairing code", result.code),
+        para(
+          "Expires in five minutes. Enter this code only on the LoomLedger sign-in page for a connection you started. Never send it in chat.",
+        ),
+        para(
+          "After connecting, start a new chat, select @LoomLedger and ask it to call memory_projects.",
+        ),
+        small(
+          "Access lasts up to 30 days. Refresh Devices to see or revoke the connection.",
+        ),
+      );
+    },
+    field("Device name", name),
+    field("Role", role),
+    small(
+      "Readers can search. Contributors can also propose notes and give feedback. Editors can change active notes.",
+    ),
+    field("Projects · select one or more", scope),
+  );
+  dialog("Pair ChatGPT", ...steps, action);
+}
 async function devices(main, title) {
+  if (user.pairing_url)
+    title.append(
+      button("Pair ChatGPT", () => connect(user.pairing_url, true), "primary"),
+    );
   title.append(
     button(
       "＋  Issue key",
@@ -1081,7 +1246,12 @@ function launch() {
     "launch",
     el("h1", "", "Memory atlas"),
     para("Shared project memory for coding agents."),
-    demo,
+    row(
+      demo,
+      location.protocol === "https:"
+        ? button("Connect ChatGPT", () => connect(location.origin + "/mcp"))
+        : null,
+    ),
   );
   const layout = box(
     "landing",

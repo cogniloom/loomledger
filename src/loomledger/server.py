@@ -39,11 +39,11 @@ def authorize(project, write=False, propose=False):
     return user["name"]
 
 
-def application(store, directory, hosts=(), *, stdio=False):
+def application(store, directory, hosts=(), *, stdio=False, personal=False):
     ops.install(store)
     config = Path(directory) / "oauth.json"
     oauth = Resource(config) if not stdio and config.exists() else None
-    origin = None if stdio else os.getenv("LOOMLEDGER_ORIGIN")
+    origin = None if stdio or personal else os.getenv("LOOMLEDGER_ORIGIN")
     if origin:
         if oauth:
             raise ValueError("Choose either local pairing or external OAuth")

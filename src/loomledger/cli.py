@@ -68,6 +68,14 @@ def restore(data, source):
         return {"notes": count, "restored": str(data)}
 
 
+def client(tool, params, name=None):
+    if name or not (os.getenv("LOOMLEDGER_TOKEN") or os.getenv("LOOMLEDGER_URL")):
+        from .setup import personal_call
+
+        return personal_call(tool, params, name)
+    return remote(tool, **params)
+
+
 def remote(tool, **kwargs):
     return asyncio.run(
         call(
@@ -84,6 +92,9 @@ def run():
     parser = argparse.ArgumentParser(description="Shared memory for coding agents")
     parser.add_argument(
         "--data", type=Path, default=Path(os.getenv("LOOMLEDGER_DATA", "data"))
+    )
+    parser.add_argument(
+        "--connection", help="Personal Codex registration for memory commands"
     )
     commands = parser.add_subparsers(dest="cmd", required=True)
     from . import drift, setup
@@ -171,11 +182,26 @@ def run():
     options = vars(parser.parse_args())
     data = options.pop("data")
     cmd = options.pop("cmd")
+    name = options.pop("connection")
     path = data / "memory.db"
     if cmd == "drift":
         print(json.dumps(drift.run(remote=remote, **options), indent=2))
-    elif cmd == "setup":
-        print(json.dumps(setup.run(**options), indent=2))
+    elif cmd == "dashboard":
+        setup.dashboard(**options)
+    elif cmd == "demo":
+        asyncio.run(asyncio.wait_for(setup.demo(), 60))
+    elif cmd in ("setup", "doctor"):
+        result = (setup.run if cmd == "setup" else setup.doctor)(**options)
+        print(json.dumps(result, indent=2))
+        if cmd == "setup":
+            print(
+                f"Connected {result['name']}. Restart Codex and ask it to call memory_projects, then memory_bootstrap for {result['project']}.",
+                file=sys.stderr,
+            )
+            print(
+                "Run loomledger doctor to check the connection or loomledger demo to try a temporary decision.",
+                file=sys.stderr,
+            )
     elif cmd == "admin":
         print(issue(data, options["name"], [], role="admin"))
     elif cmd == "devices":
@@ -188,7 +214,7 @@ def run():
         print(json.dumps({"assertions": evidence.observe(**options)}, indent=2))
     elif cmd == "check":
         project, topic = options["project"], options["topic"]
-        row = remote("read", project=project, topic=topic)
+        row = client("read", dict(project=project, topic=topic), name)
         assertions = row["evidence"].get("assertions", {})
         if not assertions or set(assertions) != set(options["allow"]):
             raise ValueError(
@@ -196,12 +222,15 @@ def run():
             )
         result = evidence.recheck(options["root"], assertions)
         if options["publish"]:
-            result["status"] = remote(
+            result["status"] = client(
                 "validate",
-                project=project,
-                topic=topic,
-                expected_revision=row["revision"],
-                observations=result["observations"],
+                dict(
+                    project=project,
+                    topic=topic,
+                    expected_revision=row["revision"],
+                    observations=result["observations"],
+                ),
+                name,
             )["status"]
         print(json.dumps(result, indent=2))
         if not result["matched"]:
@@ -212,7 +241,7 @@ def run():
             raise ValueError("Expected object")
         print(
             json.dumps(
-                remote(options["tool"].removeprefix("memory_"), **args), indent=2
+                client(options["tool"].removeprefix("memory_"), args, name), indent=2
             )
         )
     elif cmd == "issue":
@@ -271,14 +300,7 @@ def run():
             options["project"] = identity.local_project(options.get("project"))
         if cmd == "save":
             options["body"] = sys.stdin.read(8193)
-        result = asyncio.run(
-            call(
-                os.getenv("LOOMLEDGER_URL", "http://127.0.0.1:8765/mcp"),
-                os.getenv("LOOMLEDGER_TOKEN"),
-                cmd,
-                options,
-            )
-        )
+        result = client(cmd, options, name)
         print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
@@ -288,4 +310,8 @@ def main():
     except Exception as exc:
         while isinstance(exc, BaseExceptionGroup):
             exc = exc.exceptions[0]
+        if isinstance(exc, TimeoutError):
+            sys.exit(
+                "LoomLedger timed out waiting for MCP. Run loomledger doctor and check that Codex can start the server."
+            )
         sys.exit(f"loomledger: {exc}")

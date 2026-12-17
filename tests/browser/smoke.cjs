@@ -33,6 +33,7 @@ async function smoke() {
     await page.click("text=New project");
     await field("Project identifier").fill("Atlas");
     await click("Create");
+    await page.waitForSelector("text=Record a decision");
     await page.click("text=New note");
     await note(
       "memory/test",
@@ -40,10 +41,18 @@ async function smoke() {
     );
     await save();
     assert.equal(await page.locator("main b").count(), 0);
+    await click("Preview Codex recall");
+    await click("Run preview");
+    await page.waitForSelector("text=No matching active notes");
+    await click("Close");
     await click("Review queue");
     await click("Approve");
     await page.click("dialog .primary");
     await click("Memory atlas");
+    await click("Preview Codex recall");
+    await click("Run preview");
+    await page.waitForSelector("dialog .panel");
+    await click("Close");
     await page
       .getByRole("button", { name: "Compare", exact: true })
       .first()
@@ -75,6 +84,18 @@ async function smoke() {
     await page.waitForSelector("text=When the driver changes");
     assert.equal(await page.evaluate(() => document.body.scrollWidth), 380);
     await click("Devices");
+    await click("Pair ChatGPT");
+    assert.equal(
+      await field("MCP server URL").inputValue(),
+      "https://memory.example/mcp",
+    );
+    assert.equal(await field("Role").inputValue(), "reader");
+    await click("Generate pairing code");
+    assert.equal(
+      (await field("One-time pairing code").inputValue()).length,
+      32,
+    );
+    await click("Close");
     await page.click("text=Issue key");
     await field("Name").fill("testing");
     await click("Issue");

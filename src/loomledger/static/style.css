@@ -1550,3 +1550,28 @@ aside nav {
     display: none;
   }
 }
+
+.connect-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.connect-field input {
+  min-width: 0;
+  flex: 1;
+  font: 13px var(--mono);
+}
+.launch > .row {
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 12px;
+}
+.launch > .row button {
+  padding: 13px 15px;
+}
+dialog .source {
+  color: #ff994b;
+}
+dialog p {
+  overflow-wrap: anywhere;
+}

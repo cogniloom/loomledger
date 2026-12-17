@@ -278,7 +278,7 @@ class Pairing:
                 <p>Return to <code>{html.escape(data["redirect_uri"])}</code></p>
                 <form method="post"><input type="hidden" name="csrf" value="{csrf}">
                 <label>One-time pairing code<input type="password" name="code" required autocomplete="off"></label>
-                <button>Approve connection</button></form><small>Generate a code with <code>loomledger pair NAME PROJECT</code> on your server. To cancel, close this tab.</small>""",
+                <button>Approve connection</button></form><small>Open <a href="/" target="_blank" rel="noopener noreferrer">LoomLedger</a> in another tab as an operator and choose Devices → Pair ChatGPT. Or run <code>loomledger pair NAME PROJECT --readonly</code> on the server. Never paste the code in chat. To cancel, close this tab.</small>""",
                     headers=HEADERS,
                 )
                 response.set_cookie(

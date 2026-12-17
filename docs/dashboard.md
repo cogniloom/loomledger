@@ -28,3 +28,9 @@ The test starts a temporary server on a random loopback port and creates a dispo
 ## Explore the atlas
 
 Visit /demo without a key. The sample projects run in browser memory and reset on reload. On a wide screen, hover over a star to preview one of the first sixteen filtered results. Select it to read the note. The three labels filter by the most common note types. Select a label again to clear it. Use Ctrl+K or Command+K to search, the arrow keys to move through notes and Collapse to make more room for reading. On phones the same notes are accessible from the list.
+
+## Test retrieval
+
+Select a note and choose **Preview Codex recall**. Enter keywords for a task. This calls memory_bootstrap with the same project and normal budget as the plugin. Proposals stay out of recall until approved. A preview counts as a brief and requires no model call. The isolated demo uses sample records and omits this server preview.
+
+To pair a client on an OAuth pairing deployment, an operator opens **Devices → Pair ChatGPT**. See [the connection guide](pairing.md#chatgpt-in-the-browser).

@@ -1,6 +1,7 @@
 """Private operator API. Administrative credentials are never valid on MCP."""
 
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -11,7 +12,7 @@ from pathlib import Path
 from starlette.background import BackgroundTask
 from starlette.responses import FileResponse, JSONResponse
 
-from .pairing import digest, sessions
+from .pairing import digest, pair, sessions
 from .store import identifier
 
 STATIC = Path(__file__).with_name("static")
@@ -170,6 +171,17 @@ def admin(store, directory, action, args):
         return {"project": project}
     if action == "devices":
         return {"devices": devices(directory)}
+    if action == "pair_device":
+        scope = args["projects"]
+        if (
+            not os.getenv("LOOMLEDGER_ORIGIN")
+            or args["role"] not in ("reader", "contributor", "editor")
+            or not isinstance(scope, list)
+            or not 1 <= len(scope) <= 256
+            or not set(scope) <= set(projects(store))
+        ):
+            raise ValueError("Check OAuth pairing, role and selected projects")
+        return {"code": pair(directory, args["name"], scope, role=args["role"])}
     if action == "issue_device":
         if args["role"] not in ("reader", "editor", "contributor") or not set(
             args["projects"]
@@ -234,6 +246,8 @@ async def ui(request, store, directory, user, tools):
         action = request.url.path.removeprefix("/ui/")
         if action == "memory_projects":
             result = dict(user, role=role(user))
+            if role(user) == "admin" and os.getenv("LOOMLEDGER_ORIGIN"):
+                result["pairing_url"] = os.environ["LOOMLEDGER_ORIGIN"] + "/mcp"
         elif action == "overview" and args["project"] in user["projects"]:
             result = overview(
                 store, args["project"], args.get("offset", 0), args.get("limit", 500)

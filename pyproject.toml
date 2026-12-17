@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "loomledger"
-version = "1.0.0rc1"
+version = "1.0.0rc2"
 description = "Shared, versioned memory for coding agents over MCP"
 readme = "README.md"
 requires-python = ">=3.11"

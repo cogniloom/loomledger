@@ -147,3 +147,40 @@ def exercise(c, base, make_code, method="client_secret_post", expected=None):
     )
     assert revoke.status_code == 200
     assert c.post("/mcp", headers=headers).status_code == 401
+
+
+def test_dashboard_pairing(tmp_path, monkeypatch):
+    from loomledger.operations import issue
+
+    origin = "https://memory.example"
+    admin = issue(tmp_path, "owner", [], role="admin")
+    editor = issue(tmp_path, "editor", ["demo"])
+    monkeypatch.setenv("LOOMLEDGER_ORIGIN", origin)
+    app = application(Store(tmp_path / "memory.db"), tmp_path, ["memory.example"])
+    with TestClient(app, base_url=origin, follow_redirects=False) as c:
+
+        def post(action, token=admin, **data):
+            return c.post(
+                "/ui/" + action, json=data, headers={"Authorization": "Bearer " + token}
+            )
+
+        assert post("create_project", project="demo").is_success
+        assert post("memory_projects").json()["pairing_url"] == origin + "/mcp"
+        params = dict(name="test", projects=["demo"], role="reader")
+        assert post("pair_device", editor, **params).status_code == 403
+        for invalid in [
+            dict(role="admin"),
+            dict(projects=[]),
+            dict(projects=["another"]),
+        ]:
+            assert post("pair_device", **(params | invalid)).status_code == 400
+
+        def generate():
+            res = post("pair_device", **params)
+            assert res.headers["cache-control"] == "no-store"
+            assert res.json()["code"] not in post("audit").text
+            return res.json()["code"]
+
+        exercise(c, origin, generate)
+        monkeypatch.delenv("LOOMLEDGER_ORIGIN")
+        assert post("pair_device", **params).status_code == 400

@@ -1,29 +1,35 @@
 # LoomLedger
 
-Shared, versioned project memory for Codex and other MCP clients. Apache 2.0 licensed.
+**Give the next Codex session the decision, the reason and the evidence.**
 
-A teammate finds out why a deployment fails on one machine. They save the evidence and the condition for trying again. The next agent can find that failure from another checkout, check whether the evidence still holds and resume from the last handoff.
+A deployment fails on one machine. You record what failed and when a retry would make sense. A teammate working from another checkout can find the decision, verify its source, and resume the work. LoomLedger stores short versioned notes in SQLite and serves them over MCP. No transcript collection or model account is required. Apache 2.0 licensed.
 
-![Memory atlas showing sample project notes and revision history](docs/atlas.webp)
+## Get started
 
-## Try it with Codex
+**Already have a server?** [Connect ChatGPT](docs/pairing.md#chatgpt-in-the-browser) with your server URL and a one-time pairing code. You can do this entirely in the browser with an operator key.
 
-Install [uv](https://docs.astral.sh/uv/) and the Codex CLI. Run these commands in a checkout with a Git origin.
+**Trying it on your machine?** With [uv](https://docs.astral.sh/uv/) installed, run this inside your checkout. The installer uses a persistent environment and registers the project with the Codex CLI.
 
 ```sh
-uv tool install git+https://github.com/cogniloom/loomledger.git@v1.0.0-rc.1
-loomledger resolve
-loomledger setup
+uv run --no-project https://github.com/cogniloom/loomledger/releases/download/v1.0.0-rc.2/install.py
 ```
 
-Restart Codex and ask it to call `memory_projects`. The personal setup starts a local stdio server on demand. Use `--project` to preserve an existing ID. See [setup](docs/setup.md) for installing project guidance, choosing a profile and removing a registration.
+Append `--demo` to try it without Codex or a checkout. You'll see a decision saved by one MCP process and recalled by another. The sample is deleted when the demo ends. The CLI stays installed. Run `loomledger setup` later to connect a project. With Python 3.11+ you can also [download the installer](https://github.com/cogniloom/loomledger/releases/download/v1.0.0-rc.2/install.py), inspect it and run `python3 install.py`.
+
+**Using a team server with Codex?** Append `--url https://memory.example.org` to the installer command, replacing the host. A personal setup stores notes on this machine only. Choose the remote option on each machine that should share a database. Use `--project owner/repo` for an existing ID that differs from Git origin.
+
+## Check the connection
+
+Restart Codex. Ask it to call `memory_projects`, then `memory_bootstrap` for the project printed by setup. A new project starts empty. Run `loomledger doctor` to check the connection, or `loomledger dashboard` to open a personal project on loopback. Add a decision, approve it and select **Preview Codex recall** to test a real task brief. See [setup and troubleshooting](docs/setup.md).
+
+![Memory atlas showing sample project notes and revision history](docs/atlas.webp)
 
 ## Share one database across machines
 
 Run the following on the server with Docker Compose installed.
 
 ```sh
-git clone --branch v1.0.0-rc.1 https://github.com/cogniloom/loomledger.git
+git clone --branch v1.0.0-rc.2 https://github.com/cogniloom/loomledger.git
 cd loomledger
 docker compose up -d --build --wait
 docker compose exec -T ledger loomledger admin owner
@@ -37,7 +43,7 @@ For remote use, follow [HTTPS and OAuth pairing](docs/pairing.md) first. On each
 loomledger setup --url https://memory.example.org/mcp --project coding-agent::github.com::example::widgets
 ```
 
-When the client opens the consent page, issue a pairing code in a private server terminal.
+When the client opens the consent page, select **Devices → Pair ChatGPT** in the operator dashboard. The code also works with Codex. For terminal access, the following command issues a contributor code.
 
 ```sh
 docker compose exec -T ledger loomledger pair laptop coding-agent::github.com::example::widgets --role contributor
@@ -53,7 +59,7 @@ Review proposed notes in the [dashboard](docs/dashboard.md). Only active and ver
 
 ## The MCP tools
 
-The standalone CLI uses LOOMLEDGER_URL and LOOMLEDGER_TOKEN for HTTP. It defaults to http://127.0.0.1:8765/mcp. Give it a scoped device key. Run `loomledger --help` or send a JSON object on stdin to `loomledger call TOOL_NAME`.
+The CLI automatically uses personal registrations for local memory commands. For HTTP it uses LOOMLEDGER_URL and LOOMLEDGER_TOKEN for HTTP. It defaults to http://127.0.0.1:8765/mcp. Give it a scoped device key. Run `loomledger --help` or send a JSON object on stdin to `loomledger call TOOL_NAME`.
 
 | Task | Tools |
 | --- | --- |

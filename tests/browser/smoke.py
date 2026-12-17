@@ -15,6 +15,7 @@ from loomledger.store import Store
 
 
 def smoke():
+    os.environ["LOOMLEDGER_ORIGIN"] = "https://memory.example"
     with tempfile.TemporaryDirectory() as directory, socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         url = f"http://127.0.0.1:{sock.getsockname()[1]}"

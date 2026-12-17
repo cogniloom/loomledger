@@ -31,7 +31,14 @@ Do not log query strings, cookies, headers or request bodies.
 Verify the discovery JSON and check that an unauthenticated POST to /mcp
 returns 401 with a resource_metadata challenge.
 
-## Connect
+## ChatGPT in the browser
+
+1. Open [ChatGPT Plugins](https://chatgpt.com/plugins). If an owner already created a LoomLedger plugin, install it and choose Connect. Otherwise choose **+ → Add custom MCP server**, enter LoomLedger and your public HTTPS URL ending in /mcp, and select OAuth with dynamic client registration. Leave the client ID and secret empty. Review the permissions, select **Create as a plugin** and install. Workspace restrictions may apply.
+2. On the consent page, verify your server host and the intended ChatGPT callback. In a separate tab sign into the same server's dashboard with an operator key. Under **Devices → Pair ChatGPT**, choose the exact projects and role. Start with reader. Choose contributor for proposed notes and feedback. Select **Generate pairing code**. If you have no operator access, request a code privately from the operator.
+3. Enter the single-use code on your server's pairing page within five minutes. Do not send it to the chat or use an operator key as a code. Approve only a connection you started.
+4. In a fresh chat select @LoomLedger and ask it to call memory_projects and show your access level. Then ask for a brief on a known topic. If the tools are missing, refresh the plugin and start a new conversation. See [OpenAI's custom MCP guide](https://developers.openai.com/api/docs/guides/custom-mcp-server).
+
+## Connect from a terminal
 
 1. In the plugin builder, add a remote Streamable HTTP MCP server with URL
    `https://memory.example.org/mcp`. Select OAuth with dynamic client

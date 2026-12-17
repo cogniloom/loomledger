@@ -1,6 +1,7 @@
 """Install a Codex MCP connection without editing its private credentials."""
 
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -8,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,9 +20,22 @@ from .identity import git, local_project
 
 
 def register(commands):
+    commands.add_parser(
+        "demo", help="Try saving and recalling a decision in two temporary sessions"
+    )
+    ui = commands.add_parser(
+        "dashboard", help="Open the personal project dashboard on loopback"
+    )
+    ui.add_argument("--name")
+    ui.add_argument("--project")
+    check = commands.add_parser(
+        "doctor", help="Check this project's installed Codex connection"
+    )
+    check.add_argument("--project")
+    check.add_argument("--name")
     p = commands.add_parser("setup", help="Connect this project to Codex")
     p.add_argument("--project")
-    p.add_argument("--name", default="loomledger")
+    p.add_argument("--name")
     p.add_argument("--url", help="Use an OAuth MCP endpoint instead of local stdio")
     p.add_argument(
         "--capture",
@@ -102,11 +117,22 @@ async def _local(args, project):
         tools = {t.name for t in (await session.list_tools()).tools}
         result = await session.call_tool("memory_projects", {})
         if (
-            {"memory_brief", "memory_save", "memory_projects"} <= tools
+            {
+                "memory_bootstrap",
+                "memory_commit",
+                "memory_brief",
+                "memory_save",
+                "memory_projects",
+            }
+            <= tools
             and not result.isError
             and project in result.structuredContent["projects"]
         ):
-            return
+            check = await session.call_tool(
+                "memory_brief", dict(project=project, task="setup", mode="normal")
+            )
+            if not check.isError:
+                return
     raise ValueError("Local MCP project verification failed")
 
 
@@ -152,7 +178,7 @@ async def _remote(name, project):
         for i, (tool, args) in enumerate(
             [
                 ("memory_projects", {}),
-                ("memory_brief", dict(project=project, task="setup", mode="tiny")),
+                ("memory_brief", dict(project=project, task="setup", mode="normal")),
             ],
             4,
         ):
@@ -181,20 +207,226 @@ def _configured(name):
     return next((r for r in records if r["name"] == name), None)
 
 
+STDIO = ["-I", "-m", "loomledger.setup", "serve"]
+DEFAULT = "loomledger"
+
+
+def _personal(record):
+    transport = (record or {}).get("transport") or {}
+    args = transport.get("args") or []
+    if (
+        transport.get("type") == "stdio"
+        and transport.get("command") == sys.executable
+        and len(args) == 6
+        and args[:4] == STDIO
+        and Path(args[4]).is_absolute()
+    ):
+        return args
+    return None
+
+
+def _suffix(project):
+    return "loomledger_" + hashlib.sha256(project.encode()).hexdigest()[:10]
+
+
+def _select(name, project, local=True):
+    """Only disambiguate a known personal registration. Never replace another server."""
+    if name:
+        return name, _configured(name)
+    first = _configured(DEFAULT)
+    personal = _personal(first)
+    if local and project and ((personal and personal[-1] != project) or first is None):
+        alternate = _suffix(project)
+        other = _configured(alternate)
+        if first or other:
+            return alternate, other
+    return DEFAULT, first
+
+
+def _require_codex():
+    if not shutil.which("codex"):
+        raise ValueError(
+            "Install the Codex CLI (npm install -g @openai/codex) and reopen your terminal. Try 'loomledger demo' without Codex."
+        )
+
+
+def connection(project=None, name=None):
+    _require_codex()
+    if not project:
+        try:
+            project = local_project()
+        except ValueError:
+            pass
+    name, entry = _select(name, project)
+    if not entry or not entry.get("enabled"):
+        raise ValueError(
+            "No enabled LoomLedger connection. Run loomledger setup here or specify --name."
+        )
+    return name, entry, project
+
+
+def doctor(project=None, name=None):
+    name, entry, project = connection(project, name)
+    args = _personal(entry)
+    if args:
+        if project and args[-1] != project:
+            raise ValueError(
+                "This registration serves a different project. Check --name or run loomledger setup here."
+            )
+        project = args[-1]
+        if not (Path(args[4]) / "memory.db").is_file():
+            raise ValueError(
+                "Personal database missing. Check the original --home before running setup again."
+            )
+        asyncio.run(asyncio.wait_for(_local(args, project), 30))
+    elif entry["transport"]["type"] == "streamable_http":
+        if not project:
+            raise ValueError("Use --project with an authorized project ID.")
+        if entry.get("auth_status") != "oauth":
+            raise ValueError(f"Run codex mcp login {name} and rerun loomledger doctor.")
+        asyncio.run(asyncio.wait_for(_remote(name, project), 60))
+    else:
+        raise ValueError(
+            "Check codex mcp get for a different launcher or interpreter. Rerun setup from the installed LoomLedger environment."
+        )
+    return dict(
+        name=name, project=project, verified=True, transport=entry["transport"]["type"]
+    )
+
+
+async def invoke(args, tool, params):
+    async with (
+        stdio_client(StdioServerParameters(command=sys.executable, args=args)) as (
+            read,
+            write,
+        ),
+        ClientSession(read, write) as session,
+    ):
+        await session.initialize()
+        result = await session.call_tool("memory_" + tool, params)
+        if result.isError:
+            raise ValueError(result.content[0].text)
+        return result.structuredContent
+
+
+def personal_call(tool, params, name=None):
+    name, entry, project = connection(params.get("project"), name)
+    args = _personal(entry)
+    if not args:
+        raise ValueError(
+            "For an HTTP server, set LOOMLEDGER_URL and LOOMLEDGER_TOKEN to a scoped device key. Use loomledger doctor to check Codex OAuth."
+        )
+    if project and args[-1] != project:
+        raise ValueError(
+            "This registration serves a different project. Run loomledger setup in this checkout."
+        )
+    if not (Path(args[4]) / "memory.db").is_file():
+        raise ValueError(
+            "Personal database missing. Check --home before running setup again."
+        )
+    return asyncio.run(asyncio.wait_for(invoke(args, tool, params), 60))
+
+
+async def demo():
+    """Exercise a real save, process exit and recall without touching user data."""
+    with tempfile.TemporaryDirectory() as folder:
+        project = "example/widgets"
+        args = [*STDIO, folder, project]
+        topic = "imports/retries"
+        body = "Retry import timeouts twice. Reject malformed rows immediately."
+        saved = await invoke(
+            args,
+            "commit",
+            dict(
+                project=project,
+                topic=topic,
+                body=body,
+                source="importer.py@sample",
+                expected_revision=0,
+                kind="decision",
+                status="active",
+            ),
+        )
+        recalled = await invoke(
+            args, "bootstrap", dict(project=project, task="import timeouts")
+        )
+        if (
+            not recalled["matches"]
+            or recalled["matches"][0]["topic"] != topic
+            or body not in recalled["matches"][0]["excerpt"]
+        ):
+            raise ValueError("Demo recall failed")
+        print(f"Session 1 saved {topic} v{saved['revision']} and exited.")
+        print(
+            f"Session 2 asked about import timeouts and found this decision from {recalled['matches'][0]['source']}."
+        )
+        print(body)
+    print(
+        "Temporary sample deleted. Run loomledger setup inside your project to connect Codex."
+    )
+
+
+def dashboard(name=None, project=None):
+    """Serve the personal store on loopback with an ephemeral scoped key."""
+    import socket
+
+    import uvicorn
+
+    from .server import application, issue
+    from .store import Store
+
+    _, entry, project = connection(project, name)
+    args = _personal(entry)
+    if not args:
+        raise ValueError(
+            "Open your remote server's HTTPS root in a browser to sign in."
+        )
+    if project and args[-1] != project:
+        raise ValueError("Check --project and --name for this connection.")
+    path = Path(args[4]) / "memory.db"
+    if not path.is_file():
+        raise ValueError(
+            "Personal database missing. Check --home before running setup again."
+        )
+    with tempfile.TemporaryDirectory() as auth, socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        url = f"http://127.0.0.1:{sock.getsockname()[1]}/"
+        token = issue(auth, "personal", [args[-1]])
+        app = application(Store(path), auth, personal=True)
+        print(
+            f"Open {url} and sign in with this temporary project key. Press Ctrl+C to stop.",
+            flush=True,
+        )
+        print(token, flush=True)
+        uvicorn.Server(uvicorn.Config(app, access_log=False, log_level="warning")).run(
+            sockets=[sock]
+        )
+
+
 def run(
     project=None,
-    name="loomledger",
+    name=None,
     url=None,
     home=None,
     agents=False,
     hook=False,
     capture=False,
 ):
-    if not shutil.which("codex"):
-        raise ValueError("Install the Codex CLI first")
-    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", name):
+    _require_codex()
+    if name is not None and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", name):
         raise ValueError("Use a simple MCP server name")
-    project = local_project(project)
+    try:
+        project = local_project(project)
+    except ValueError:
+        if project or not sys.stdin.isatty():
+            raise
+        project = input(
+            "No usable Git origin. Enter the existing project ID or owner/repository (blank to cancel) > "
+        ).strip()
+        if not project:
+            raise ValueError("Setup cancelled")
+        project = local_project(project)
+    name, existing = _select(name, project, url is None)
     changes = {}
     if agents or hook or capture:
         try:
@@ -204,6 +436,8 @@ def run(
         changes = _instructions(root, name, project, agents or capture, hook, capture)
     if url is not None:
         parsed = urlsplit(url)
+        if parsed.path in ("", "/"):
+            url = url.rstrip("/") + "/mcp"
         if (
             home
             or not parsed.hostname
@@ -225,10 +459,9 @@ def run(
         directory = (
             (home or Path.home() / ".local/share/loomledger").expanduser().resolve()
         )
-        args = ["-I", "-m", "loomledger.setup", "serve", str(directory), project]
+        args = [*STDIO, str(directory), project]
         expected = dict(type="stdio", command=sys.executable, args=args)
         add = ["--", sys.executable, *args]
-    existing = _configured(name)
     if existing is not None and (
         not existing["enabled"]
         or any(existing["transport"].get(k) != v for k, v in expected.items())
@@ -248,6 +481,15 @@ def run(
                 ["codex", "mcp", "login", name], check=True, stdout=sys.stderr
             )
         asyncio.run(asyncio.wait_for(_remote(name, project), 60))
+    registered = _configured(name)
+    if (
+        not registered
+        or not registered["enabled"]
+        or any(registered["transport"].get(k) != v for k, v in expected.items())
+    ):
+        raise ValueError(
+            "Codex did not persist the registration. Check codex mcp get " + name
+        )
     for path, text in changes.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -274,6 +516,9 @@ if __name__ == "__main__":
         current.set(
             dict(name="personal", projects=[local_project(project)], readonly=False)
         )
+        import logging
+
+        logging.getLogger("mcp.server.lowlevel.server").setLevel(logging.WARNING)
         application(Store(folder / "memory.db"), folder, stdio=True).run(
             transport="stdio"
         )

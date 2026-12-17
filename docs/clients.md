@@ -110,7 +110,7 @@ using a trusted installation of uv:
 ```sh
 set -eu
 umask 077
-uv tool install git+https://github.com/cogniloom/loomledger.git@v1.0.0-rc.1
+uv tool install git+https://github.com/cogniloom/loomledger.git@v1.0.0-rc.2
 "$(uv tool dir --bin)/loomledger" recent demo --limit 12 > /tmp/ledger.snapshot.json
 ```
 
