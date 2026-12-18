@@ -1,10 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loomledger",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Resume interrupted work, recall verified decisions and reuse preferences across your own Codex projects.",
   "author": {
-    "name": "Cogniloom"
+    "name": "Teraniq"
   },
   "license": "Apache-2.0",
   "extensions": {
@@ -13,7 +13,7 @@
         "displayName": "LoomLedger",
         "shortDescription": "Project memory for Codex",
         "longDescription": "Give Codex the relevant parts of your notes with links back to full revisions. Keep temporary checkpoints, project decisions and personal conventions in separate scopes. When enabled, the plugin guides Codex to save verified findings and resume unfinished work. Sign in with LoomLedger OAuth. Local hooks require review.",
-        "developerName": "Cogniloom",
+        "developerName": "Teraniq",
         "category": "Developer Tools",
         "capabilities": [],
         "defaultPrompt": [
@@ -24,7 +24,10 @@
         "logo": "./assets/knot.svg",
         "composerIcon": "./assets/knot.svg",
         "brandColor": "#ff640f",
-        "websiteURL": "https://memory.teraniq.com/"
+        "websiteURL": "https://memory.teraniq.com/",
+        "privacyPolicyURL": "https://memory.teraniq.com/privacy",
+        "termsOfServiceURL": "https://memory.teraniq.com/terms",
+        "supportURL": "https://memory.teraniq.com/support"
       },
       "hooks": "./hooks/hooks.json"
     }
