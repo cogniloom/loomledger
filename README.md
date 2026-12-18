@@ -4,6 +4,25 @@
 
 A deployment fails on one machine. You record what failed and when a retry would make sense. A teammate working from another checkout can find the decision, verify its source, and resume the work. LoomLedger stores short versioned notes in SQLite and serves them over MCP. No transcript collection or model account is required. Apache 2.0 licensed.
 
+## Hosted Codex beta
+
+[Create a LoomLedger account](https://memory.teraniq.com/) or sign in during connection. Install the plugin from the Cogniloom Git marketplace in Codex.
+
+```sh
+codex plugin marketplace add cogniloom/loomledger
+codex plugin add loomledger@cogniloom
+codex mcp login loomledger
+```
+
+Approve OAuth access and review local hooks in `/hooks` or Settings → Hooks. Start a new session. If you already use a self-hosted MCP server called `loomledger`, use a separate Codex profile for this beta to avoid a name collision.
+
+- Ask Codex to remember a verified project decision and its source. In a fresh session ask why the decision was made.
+- Ask to save a checkpoint with the next test to run, then resume on another machine. Checkpoints default to 24 hours.
+- Save a general convention under `coding-shared` to reuse it across your own projects. Each hosted account has its own memory database and index.
+- Compare matched notes with the context actually returned in the dashboard. Counts estimate memory payload size. A smaller payload cannot guarantee a lower total bill.
+
+The plugin guides Codex to check memory before work and retain verified changes. Hooks need local approval and may be skipped in cloud tasks. This single-server beta has no email password recovery. Keep credentials, personal information and sensitive workloads out of the beta. Review, export, disconnect or delete from your account. The separate self-hosted options follow below.
+
 ## Get started
 
 **Already have a server?** [Connect ChatGPT](docs/pairing.md#chatgpt-in-the-browser) with your server URL and a one-time pairing code. You can do this entirely in the browser with an operator key.

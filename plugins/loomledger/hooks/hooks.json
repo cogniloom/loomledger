@@ -1,0 +1,82 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "loomledger",
+            "tool": "memory_projects",
+            "input": {
+              "codex_event": "session"
+            },
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "loomledger",
+            "tool": "memory_projects",
+            "input": {
+              "codex_hook": true
+            },
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "loomledger",
+            "tool": "memory_projects",
+            "input": {
+              "codex_event": "edit",
+              "turn": "${turn_id}"
+            },
+            "timeout": 5
+          }
+        ],
+        "matcher": "^apply_patch$"
+      },
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "loomledger",
+            "tool": "memory_projects",
+            "input": {
+              "codex_event": "save",
+              "turn": "${turn_id}"
+            },
+            "timeout": 5
+          }
+        ],
+        "matcher": "^mcp__loomledger__memory_(commit|save|handoff)$"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "loomledger",
+            "tool": "memory_projects",
+            "input": {
+              "codex_event": "stop",
+              "turn": "${turn_id}"
+            },
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
